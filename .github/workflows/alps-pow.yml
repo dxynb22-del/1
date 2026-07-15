@@ -1,0 +1,84 @@
+name: Search ALPS UUID
+
+# Chromium commit cfb168170153be6ddba2a695f72409f9793870b2
+# ("Enable ALPS for HTTP/2") supplies the fixed UUID prefix 793870b2.
+
+on:
+  workflow_dispatch:
+    inputs:
+      batch:
+        description: "Range batch, starting at 0; increase it when no shard finds a match"
+        required: true
+        default: "0"
+
+jobs:
+  search:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      # 16 * 2^29 candidates per batch = 2^33 candidates in total.
+      PER_SHARD: "536870912"
+      SHARDS: "16"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: g++ -O3 -march=native -std=c++17 -pthread alps-pow/alps_pow.cpp -o alps-pow/alps-pow
+      - name: Search this range
+        shell: bash
+        run: |
+          start=$(( ( ${{ inputs.batch }} * SHARDS + ${{ matrix.shard }} ) * PER_SHARD ))
+          ./alps-pow/alps-pow \
+            --prefix 793870b2 \
+            --start "$start" \
+            --count "$PER_SHARD" \
+            --threads "$(nproc)" \
+            --output "result-${{ matrix.shard }}.txt" \
+            | tee "status-${{ matrix.shard }}.txt"
+      - name: Upload status/result
+        uses: actions/upload-artifact@v4
+        with:
+          name: shard-${{ matrix.shard }}
+          path: |
+            status-${{ matrix.shard }}.txt
+            result-${{ matrix.shard }}.txt
+          if-no-files-found: error
+
+  collect:
+    needs: search
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download shard outputs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: shard-*
+          path: outputs
+          merge-multiple: true
+      - name: Show result
+        shell: bash
+        run: |
+          result_file="$(grep -Rl -m1 '^UUID=' outputs/result-*.txt 2>/dev/null | head -n1 || true)"
+          if [[ -z "$result_file" ]]; then
+            echo "No match in this batch. Run the workflow again with batch increased by 1."
+            exit 0
+          fi
+
+          uuid="$(sed -n 's/^UUID=//p' "$result_file" | head -n1)"
+          reported="$(sed -n 's/^SHA512=//p' "$result_file" | head -n1)"
+          python3 - "$uuid" "$reported" <<'PY'
+          import hashlib
+          import sys
+          import uuid
+
+          value = uuid.UUID(sys.argv[1])
+          digest = hashlib.sha512(value.bytes).digest()
+          assert value.version == 4
+          assert digest[:4] == b"\0\0\0\0" and digest[4] < 0x80
+          assert digest.hex() == sys.argv[2]
+          print(f"UUID={value}")
+          print(f"SHA512={digest.hex()}")
+          print("LEADING_33_ZERO_BITS=true")
+          PY
