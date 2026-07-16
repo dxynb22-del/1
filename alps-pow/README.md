@@ -1,7 +1,7 @@
 # ALPS UUID SHA-512 search
 
 This searches UUIDv4 values of the form
-`793870b2-xxxx-4xxx-yxxx-xxxx14da09c2`, where `y` is one of
+`793870b2-xxxx-4xxx-yxxx-xxxx724d77ed`, where `y` is one of
 `8`, `9`, `a`, or `b`. SHA-512 is applied to the UUID's 16 raw, network-order
 bytes (the same bytes as Python's `uuid.UUID(...).bytes`). It is not applied to
 the 36-character UUID text. A match has its first 33 digest bits set to zero.
