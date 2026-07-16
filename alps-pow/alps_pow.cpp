@@ -93,7 +93,7 @@ std::array<uint64_t, 16> MakeBlock(uint32_t prefix, uint64_t n) {
   block[0] = (uint64_t(prefix) << 32) | (group2 << 16) |
              0x4000ULL | group3;
   block[1] = ((0x8000ULL | group4) << 48) | (group5_head << 32) |
-             0x14da09c2ULL;
+             0x724d77edULL;
   block[2] = 0x8000000000000000ULL;  // SHA-512 padding after 16 bytes.
   block[15] = 16 * 8;
   return block;
@@ -142,7 +142,7 @@ std::string MakeUuid(const std::string& prefix, uint64_t n) {
   out << prefix << '-' << std::hex << std::setfill('0')
       << std::setw(4) << group2 << "-4" << std::setw(3) << group3 << '-'
       << (8 + (group4 >> 12)) << std::setw(3) << (group4 & 0xfff) << '-'
-      << std::setw(4) << group5_head << "14da09c2";
+      << std::setw(4) << group5_head << "724d77ed";
   return out.str();
 }
 
@@ -194,10 +194,10 @@ Options ParseOptions(int argc, char** argv) {
 int main(int argc, char** argv) {
   try {
     // Independent reference value: SHA-512 over the 16 raw bytes of
-    // 793870b2-0000-4000-8000-000014da09c2.
+    // 793870b2-0000-4000-8000-0000724d77ed.
     constexpr char kSelfTestDigest[] =
-        "904df526c554c55a900f99c6478d5e7ccc8139618e5d2fc3cf7acdda3ad4650e"
-        "5d207f0060798a14b1106934e4514df6f1e4199f05f35c6fe1305505244dfc81";
+        "86cfa9ee7399e50da96d61c7ce84dbc677beb9617d993915266f9bce8c580c97"
+        "3733a924e8ec121a570dfa1239fc82889049cda7ba1b56653f0fc1699a06e717";
     if (DigestHex(Compress(MakeBlock(0x793870b2U, 0))) != kSelfTestDigest) {
       throw std::runtime_error("internal SHA-512/UUID byte encoding self-test failed");
     }
